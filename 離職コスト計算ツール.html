@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>離職コスト計算ツール</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    min-height: 100vh;
+  }
+
+  .header {
+    background: linear-gradient(135deg, #2d3436, #636e72);
+    color: #fff;
+    padding: 20px 16px 14px;
+    text-align: center;
+  }
+  .header h1 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .header p {
+    font-size: 0.75rem;
+    opacity: 0.7;
+    margin-top: 4px;
+  }
+
+  .tabs {
+    display: flex;
+    background: #2d3436;
+    border-bottom: 2px solid #222;
+  }
+  .tab {
+    flex: 1;
+    padding: 12px 0;
+    text-align: center;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: rgba(255,255,255,0.5);
+    cursor: pointer;
+    transition: all 0.25s;
+    border-bottom: 3px solid transparent;
+    user-select: none;
+  }
+  .tab.active {
+    color: #fff;
+    border-bottom-color: #74b9ff;
+  }
+  .tab:not(.active):hover {
+    color: rgba(255,255,255,0.75);
+  }
+
+  .container {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 0 12px 100px;
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .category { margin-top: 16px; }
+  .category-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #636e72;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0 4px 6px;
+    border-bottom: 1px solid #ddd;
+    margin-bottom: 2px;
+  }
+
+  .cost-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 4px;
+    border-bottom: 1px solid #eee;
+  }
+  .cost-label {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.82rem;
+    line-height: 1.3;
+    color: #2d3436;
+    padding-right: 8px;
+  }
+  .cost-label small {
+    display: block;
+    font-size: 0.68rem;
+    color: #999;
+    margin-top: 1px;
+  }
+  .cost-input-wrap {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .cost-input-wrap span {
+    font-size: 0.82rem;
+    color: #636e72;
+  }
+  .cost-input {
+    width: 96px;
+    padding: 7px 6px;
+    border: 1.5px solid #ddd;
+    border-radius: 6px;
+    font-size: 0.92rem;
+    text-align: right;
+    background: #fff;
+    transition: border-color 0.2s;
+    -moz-appearance: textfield;
+  }
+  .cost-input::-webkit-outer-spin-button,
+  .cost-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .cost-input:focus {
+    outline: none;
+    border-color: #74b9ff;
+    box-shadow: 0 0 0 3px rgba(116,185,255,0.15);
+  }
+
+  .subtotal {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 4px;
+    background: #e9ecef;
+    border-radius: 6px;
+    margin-top: 8px;
+  }
+  .subtotal-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #636e72;
+  }
+  .subtotal-amount {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #2d3436;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 結果カード */
+  .result-card {
+    margin-top: 16px;
+    padding: 14px;
+    background: #fff;
+    border-radius: 8px;
+    border: 1.5px solid #dfe6e9;
+  }
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+  }
+  .result-row + .result-row {
+    border-top: 1px solid #f0f0f0;
+  }
+  .result-row-label {
+    font-size: 0.8rem;
+    color: #636e72;
+  }
+  .result-row-value {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #2d3436;
+    font-variant-numeric: tabular-nums;
+  }
+  .result-row.highlight {
+    padding: 10px 0 4px;
+    border-top: 2px solid #dfe6e9;
+    margin-top: 4px;
+  }
+  .result-row.highlight .result-row-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #d63031;
+  }
+  .result-row.highlight .result-row-value {
+    font-size: 1.1rem;
+    color: #d63031;
+  }
+
+  .total-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(135deg, #2d3436, #636e72);
+    color: #fff;
+    padding: 14px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+    z-index: 100;
+  }
+  .total-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .total-amount {
+    font-size: 1.5rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .total-amount.has-value {
+    color: #ff7675;
+  }
+
+  .reset-btn {
+    display: block;
+    margin: 20px auto 0;
+    padding: 10px 32px;
+    background: none;
+    border: 1.5px solid #b2bec3;
+    border-radius: 8px;
+    color: #636e72;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover {
+    border-color: #e17055;
+    color: #e17055;
+  }
+
+  .note {
+    margin-top: 20px;
+    padding: 12px;
+    background: #fff3cd;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    color: #856404;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>離職コスト計算ツール</h1>
+  <p>1名あたりの離職で発生する損失額</p>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="assistant">アシスタント</div>
+  <div class="tab" data-tab="stylist">スタイリスト</div>
+</div>
+
+<div class="container">
+
+  <!-- アシスタント -->
+  <div id="assistant" class="tab-content active">
+
+    <div class="category">
+      <div class="category-title">採用コスト</div>
+      <div class="cost-row">
+        <div class="cost-label">求人広告費<small>掲載料・紹介手数料など</small></div>
+        <div class="cost-input-wrap"><span>¥</span><input type="tel" class="cost-input" data-group="assistant" data-type="add" placeholder="0"></div>
+      </div>
+    </div>
+
+    <div class="category">
+      <div class="category-title">人件費</div>
+      <div class="cost-row">
+        <div class="cost-label">給料<small>月額／福利厚生費込み</small></div>
+        <div class="cost-input-wrap"><span>¥</span><input type="tel" class="cost-input" data-group="assistant" data-type="salary" placeholder="0"></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-label">在籍期間<small>月数</small></div>
+        <div class="cost-input-wrap"><input type="tel" class="cost-input" data-group="assistant" data-type="months" placeholder="0"><span>ヶ月</span></div>
+      </div>
+      <div class="subtotal">
+        <span class="subtotal-label">給料 × 在籍期間</span>
+        <span class="subtotal-amount" id="assistant-salary-subtotal">¥0</span>
+      </div>
+    </div>
+
+    <button class="reset-btn" onclick="resetGroup('assistant')">入力をリセット</button>
+
+    <div class="note">
+      ※ 金額は概算で構いません。空欄は0円として計算されます。
+    </div>
+  </div>
+
+  <!-- スタイリスト -->
+  <div id="stylist" class="tab-content">
+
+    <div class="category">
+      <div class="category-title">この人の給料</div>
+      <div class="cost-row">
+        <div class="cost-label">給料<small>月額</small></div>
+        <div class="cost-input-wrap"><span>¥</span><input type="tel" class="cost-input" data-group="stylist" id="st-salary" placeholder="0"></div>
+      </div>
+    </div>
+
+    <div class="category">
+      <div class="category-title">この人の売上</div>
+      <div class="cost-row">
+        <div class="cost-label">指名売上<small>月額</small></div>
+        <div class="cost-input-wrap"><span>¥</span><input type="tel" class="cost-input" data-group="stylist" id="st-shimei" placeholder="0"></div>
+      </div>
+      <div class="cost-row">
+        <div class="cost-label">フリー売上<small>月額</small></div>
+        <div class="cost-input-wrap"><span>¥</span><input type="tel" class="cost-input" data-group="stylist" id="st-free" placeholder="0"></div>
+      </div>
+    </div>
+
+    <div class="category">
+      <div class="category-title">離職による影響</div>
+      <div class="cost-row">
+        <div class="cost-label">指名客の離脱率<small>来なくなる指名客の割合</small></div>
+        <div class="cost-input-wrap"><input type="tel" class="cost-input" data-group="stylist" id="st-churn" placeholder="0"><span>%</span></div>
+      </div>
+    </div>
+
+    <!-- 結果表示 -->
+    <div class="result-card" id="stylist-result">
+      <div class="result-row">
+        <span class="result-row-label">売上合計（月）</span>
+        <span class="result-row-value" id="st-total-sales">¥0</span>
+      </div>
+      <div class="result-row">
+        <span class="result-row-label">流出する指名売上（月）</span>
+        <span class="result-row-value" id="st-lost-shimei">¥0</span>
+      </div>
+      <div class="result-row">
+        <span class="result-row-label">フリー売上の消失（月）</span>
+        <span class="result-row-value" id="st-lost-free">¥0</span>
+      </div>
+      <div class="result-row highlight">
+        <span class="result-row-label">失う回収金額（月）</span>
+        <span class="result-row-value" id="st-lost-total">¥0</span>
+      </div>
+    </div>
+
+    <button class="reset-btn" onclick="resetGroup('stylist')">入力をリセット</button>
+
+    <div class="note">
+      ※ 指名客の離脱率は、この人がいなくなった場合に他店へ流れる指名客の割合です。<br>
+      ※ フリー売上は他スタッフで対応可能な場合、0円に調整してください。
+    </div>
+  </div>
+
+</div>
+
+<div class="total-bar">
+  <div class="total-label" id="totalLabel">損失合計</div>
+  <div class="total-amount" id="totalAmount">¥0</div>
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  const contents = document.querySelectorAll('.tab-content');
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.tab;
+      tabs.forEach(t => t.classList.remove('active'));
+      contents.forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById(target).classList.add('active');
+      updateTotal();
+    });
+  });
+
+  function formatNumber(num) {
+    return num.toLocaleString('ja-JP');
+  }
+
+  function parseVal(val) {
+    return parseInt(val.replace(/[^0-9]/g, ''), 10) || 0;
+  }
+
+  function updateTotal() {
+    const activeId = document.querySelector('.tab-content.active').id;
+
+    if (activeId === 'assistant') {
+      updateAssistant();
+    } else {
+      updateStylist();
+    }
+  }
+
+  function updateAssistant() {
+    const tab = document.getElementById('assistant');
+    const salary = parseVal(tab.querySelector('[data-type="salary"]').value);
+    const months = parseVal(tab.querySelector('[data-type="months"]').value);
+    const salaryTotal = salary * months;
+
+    document.getElementById('assistant-salary-subtotal').textContent = '¥' + formatNumber(salaryTotal);
+
+    let addTotal = 0;
+    tab.querySelectorAll('[data-type="add"]').forEach(input => {
+      addTotal += parseVal(input.value);
+    });
+
+    const total = salaryTotal + addTotal;
+    const el = document.getElementById('totalAmount');
+    document.getElementById('totalLabel').textContent = '損失合計';
+    el.textContent = '¥' + formatNumber(total);
+    el.classList.toggle('has-value', total > 0);
+  }
+
+  function updateStylist() {
+    const shimei = parseVal(document.getElementById('st-shimei').value);
+    const free = parseVal(document.getElementById('st-free').value);
+    const churn = parseVal(document.getElementById('st-churn').value);
+
+    const totalSales = shimei + free;
+    const lostShimei = Math.round(shimei * churn / 100);
+    const lostFree = free;
+    const lostTotal = lostShimei + lostFree;
+
+    document.getElementById('st-total-sales').textContent = '¥' + formatNumber(totalSales);
+    document.getElementById('st-lost-shimei').textContent = '¥' + formatNumber(lostShimei);
+    document.getElementById('st-lost-free').textContent = '¥' + formatNumber(lostFree);
+    document.getElementById('st-lost-total').textContent = '¥' + formatNumber(lostTotal);
+
+    const el = document.getElementById('totalAmount');
+    document.getElementById('totalLabel').textContent = '失う回収金額/月';
+    el.textContent = '¥' + formatNumber(lostTotal);
+    el.classList.toggle('has-value', lostTotal > 0);
+  }
+
+  document.querySelectorAll('.cost-input').forEach(input => {
+    input.addEventListener('input', function() {
+      const raw = this.value.replace(/[^0-9]/g, '');
+      if (raw) {
+        this.value = formatNumber(parseInt(raw, 10));
+      } else {
+        this.value = '';
+      }
+      updateTotal();
+    });
+
+    input.addEventListener('focus', function() {
+      setTimeout(() => {
+        this.selectionStart = this.selectionEnd = this.value.length;
+      }, 0);
+    });
+  });
+
+  function resetGroup(group) {
+    document.querySelectorAll(`input[data-group="${group}"]`).forEach(input => {
+      input.value = '';
+    });
+    updateTotal();
+  }
+</script>
+
+</body>
+</html>
